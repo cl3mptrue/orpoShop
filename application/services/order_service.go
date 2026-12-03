@@ -4,22 +4,26 @@ import (
 	"context"
 	"errors"
 
+	"gorm.io/gorm"
+
 	"shop/domain/entities"
 	"shop/domain/interfaces"
 )
 
 type OrderService struct {
+	db          *gorm.DB
 	orderRepo   interfaces.OrderRepository
 	productRepo interfaces.ProductRepository
 	promoRepo   interfaces.PromoCodeRepository
 }
 
 func NewOrderService(
+	db *gorm.DB,
 	orderRepo interfaces.OrderRepository,
 	productRepo interfaces.ProductRepository,
 	promoRepo interfaces.PromoCodeRepository,
 ) *OrderService {
-	return &OrderService{orderRepo: orderRepo, productRepo: productRepo, promoRepo: promoRepo}
+	return &OrderService{db: db, orderRepo: orderRepo, productRepo: productRepo, promoRepo: promoRepo}
 }
 
 type OrderItemInput struct {
@@ -29,7 +33,7 @@ type OrderItemInput struct {
 
 // CreateOrder — аналог "Оформляет" + "Содержит" + "Ссылается на" на диаграмме:
 // пользователь оформляет заказ, состоящий из позиций, каждая ссылается на товар.
-func (s *OrderService) CreateOrder(ctx context.Context, userEmail string, items []OrderItemInput, promoCode *string) (*entities.Order, error) {
+func (s *OrderService) CreateOrder(ctx context.Context, userEmail string, items []OrderItemInput, promoCode *string, comment string) (*entities.Order, error) {
 	if len(items) == 0 {
 		return nil, errors.New("order must contain at least one item")
 	}
@@ -38,6 +42,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, userEmail string, items 
 		UserEmail: userEmail,
 		Status:    entities.OrderStatusNew,
 		PromoCode: promoCode,
+		Comment:   comment,
 	}
 
 	var total float64
@@ -66,6 +71,18 @@ func (s *OrderService) CreateOrder(ctx context.Context, userEmail string, items 
 			Quantity:   item.Quantity,
 		})
 		total += price * float64(item.Quantity)
+
+		// Списываем заказанное количество со склада.
+		if err := s.productRepo.Update(ctx, &entities.Product{
+			SKU:         product.SKU,
+			Name:        product.Name,
+			Description: product.Description,
+			Category:    product.Category,
+			Status:      product.Status,
+			InStock:     product.InStock - item.Quantity,
+		}); err != nil {
+			return nil, err
+		}
 	}
 
 	if promoCode != nil {
@@ -113,9 +130,27 @@ func (s *OrderService) UpdateStatus(ctx context.Context, id int, status string) 
 	if order == nil {
 		return nil, errors.New("order not found")
 	}
+	if !allowedStatuses[status] {
+		return nil, errors.New("unknown order status: " + status)
+	}
+	// Статус можно менять из любого состояния, включая done.
 	order.Status = status
 	if err := s.orderRepo.Update(ctx, order); err != nil {
 		return nil, err
 	}
 	return order, nil
+}
+
+var allowedStatuses = map[string]bool{
+	entities.OrderStatusNew:       true,
+	entities.OrderStatusPaid:      true,
+	entities.OrderStatusDone:      true,
+	entities.OrderStatusCancelled: true,
+}
+
+// ListAll возвращает все заказы — для административной панели.
+func (s *OrderService) ListAll(ctx context.Context) ([]entities.Order, error) {
+	var orders []entities.Order
+	err := s.db.WithContext(ctx).Preload("Items").Order("id desc").Find(&orders).Error
+	return orders, err
 }

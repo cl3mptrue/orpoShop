@@ -3,9 +3,22 @@ import { formatPrice } from '../lib/format';
 import { useStore } from '../lib/store';
 import type { CatalogItem } from '../lib/catalog';
 import { ProductArt } from './ProductArt';
-import { CartIcon, HeartIcon, StarIcon } from './icons';
+import { CartIcon, StarIcon } from './icons';
 
 export function Rating({ value, reviews }: { value: number; reviews?: number }) {
+  // Пока нет ни одного отзыва, оценку не показываем.
+  if (!reviews) {
+    return (
+      <span className="card__rating">
+        <span className="stars">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <StarIcon key={n} filled={false} />
+          ))}
+        </span>
+        <span>Нет отзывов</span>
+      </span>
+    );
+  }
   return (
     <span className="card__rating">
       <span className="stars">
@@ -13,7 +26,7 @@ export function Rating({ value, reviews }: { value: number; reviews?: number }) 
           <StarIcon key={n} filled={n <= Math.round(value)} />
         ))}
       </span>
-      {reviews !== undefined && <span>{reviews}</span>}
+      <span>{reviews}</span>
     </span>
   );
 }
@@ -26,9 +39,6 @@ export function ProductCard({ product }: { product: CatalogItem }) {
     <article className="card">
       <Link to={`/catalog/${product.sku}`} className="card__media" style={{ background: product.tint }}>
         {product.badge && <span className="card__badge">{product.badge}</span>}
-        <span className="card__fav" aria-hidden>
-          <HeartIcon size={16} />
-        </span>
         <div style={{ width: '72%', height: '78%' }}>
           <ProductArt category={product.category} tint={product.tint} size={110} />
         </div>

@@ -216,16 +216,19 @@ export type CatalogItem = Product & CatalogMeta & { tint: string };
 export function toCatalogItem(product: Product, prices: Record<string, number>): CatalogItem {
   const meta = KNOWN[product.sku];
   const index = product.sku.length % PALETTE.length;
+  const reviews = meta?.reviews ?? 0;
   return {
     ...product,
     price: prices[product.sku] ?? meta?.price ?? 0,
     oldPrice: meta?.oldPrice,
-    category: meta?.category ?? 'other',
+    // Категория и описание задаются администратором; метаданные — только для остального.
+    category: product.category || meta?.category || 'other',
+    description: product.description || meta?.description || '',
     brand: meta?.brand ?? 'Miroy Shop',
     volume: meta?.volume ?? '—',
-    rating: meta?.rating ?? 5,
-    reviews: meta?.reviews ?? 0,
-    description: meta?.description ?? 'Подробное описание этого товара скоро появится.',
+    // Нет отзывов — нет и оценки.
+    rating: reviews > 0 ? (meta?.rating ?? 5) : 0,
+    reviews,
     bullets: meta?.bullets ?? [],
     badge: meta?.badge,
     tint: PALETTE_OF[product.sku] ?? PALETTE[index],

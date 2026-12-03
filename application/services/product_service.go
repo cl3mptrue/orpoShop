@@ -24,7 +24,7 @@ func (s *ProductService) GetAll(ctx context.Context) ([]entities.Product, error)
 	return s.productRepo.GetAll(ctx)
 }
 
-func (s *ProductService) CreateProduct(ctx context.Context, sku, name string, inStock int, price float64) (*entities.Product, error) {
+func (s *ProductService) CreateProduct(ctx context.Context, sku, name, description, category string, inStock int, price float64) (*entities.Product, error) {
 	existing, err := s.productRepo.GetBySKU(ctx, sku)
 	if err != nil {
 		return nil, err
@@ -34,10 +34,12 @@ func (s *ProductService) CreateProduct(ctx context.Context, sku, name string, in
 	}
 
 	product := &entities.Product{
-		SKU:     sku,
-		Name:    name,
-		Status:  entities.ProductStatusActive,
-		InStock: inStock,
+		SKU:         sku,
+		Name:        name,
+		Description: description,
+		Category:    category,
+		Status:      entities.ProductStatusActive,
+		InStock:     inStock,
 	}
 	if err := s.productRepo.Create(ctx, product); err != nil {
 		return nil, err
@@ -74,4 +76,40 @@ func (s *ProductService) ChangePrice(ctx context.Context, sku string, newPrice f
 			Price:      newPrice,
 		}).Error
 	})
+}
+
+// UpdateDetails задаёт описание и категорию товара.
+func (s *ProductService) UpdateDetails(ctx context.Context, sku, description, category string) (*entities.Product, error) {
+	product, err := s.productRepo.GetBySKU(ctx, sku)
+	if err != nil {
+		return nil, err
+	}
+	if product == nil {
+		return nil, errors.New("product not found")
+	}
+	product.Description = description
+	product.Category = category
+	if err := s.productRepo.Update(ctx, product); err != nil {
+		return nil, err
+	}
+	return product, nil
+}
+
+// UpdateStock меняет количество товара на складе.
+func (s *ProductService) UpdateStock(ctx context.Context, sku string, inStock int) (*entities.Product, error) {
+	if inStock < 0 {
+		return nil, errors.New("in_stock cannot be negative")
+	}
+	product, err := s.productRepo.GetBySKU(ctx, sku)
+	if err != nil {
+		return nil, err
+	}
+	if product == nil {
+		return nil, errors.New("product not found")
+	}
+	product.InStock = inStock
+	if err := s.productRepo.Update(ctx, product); err != nil {
+		return nil, err
+	}
+	return product, nil
 }

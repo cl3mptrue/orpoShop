@@ -18,14 +18,25 @@ type CreatePromoRequest struct {
 }
 
 type CreateProductRequest struct {
-	SKU     string  `json:"sku" binding:"required"`
-	Name    string  `json:"name" binding:"required"`
-	InStock int     `json:"in_stock" binding:"gte=0"`
-	Price   float64 `json:"price" binding:"required,gt=0"`
+	SKU         string  `json:"sku" binding:"required"`
+	Name        string  `json:"name" binding:"required"`
+	Description string  `json:"description"`
+	Category    string  `json:"category"`
+	InStock     int     `json:"in_stock" binding:"gte=0"`
+	Price       float64 `json:"price" binding:"required,gt=0"`
 }
 
 type ChangePriceRequest struct {
 	Price float64 `json:"price" binding:"required,gt=0"`
+}
+
+type UpdateStockRequest struct {
+	InStock int `json:"in_stock" binding:"gte=0"`
+}
+
+type UpdateProductRequest struct {
+	Description string `json:"description"`
+	Category    string `json:"category"`
 }
 
 type CreateOrderItem struct {
@@ -36,6 +47,7 @@ type CreateOrderItem struct {
 type CreateOrderRequest struct {
 	Items     []CreateOrderItem `json:"items" binding:"required,dive"`
 	PromoCode *string           `json:"promo_code"`
+	Comment   string            `json:"comment"`
 }
 
 type ActivatePromoRequest struct {

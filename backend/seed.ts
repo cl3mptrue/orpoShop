@@ -54,11 +54,25 @@ async function seedProducts(token: string) {
       name: EXTRA_NAMES[sku],
       price: meta.price,
       in_stock: 15,
+      description: meta.description,
+      category: meta.category,
     })),
   ];
   for (const p of all) {
     if (existing.has(p.sku)) continue;
-    await post('/products/create', { sku: p.sku, name: p.name, in_stock: p.in_stock, price: p.price }, token);
+    const meta = (p as { description?: string; category?: string });
+    await post(
+      '/products/create',
+      {
+        sku: p.sku,
+        name: p.name,
+        in_stock: p.in_stock,
+        price: p.price,
+        description: meta.description ?? '',
+        category: meta.category ?? '',
+      },
+      token,
+    );
     console.log(`product: ${p.sku} ${p.name} — ${p.price} ₽`);
   }
 }

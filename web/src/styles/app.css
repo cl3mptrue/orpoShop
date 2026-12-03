@@ -1356,6 +1356,20 @@ p {
   font-size: 13.5px;
 }
 
+.order__comment {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f6f6f2;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+
+.order__comment b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .order__foot {
   display: flex;
   align-items: center;

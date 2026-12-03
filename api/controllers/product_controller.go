@@ -21,6 +21,8 @@ func (ctrl *ProductController) RegisterRoutes(rg *gin.RouterGroup, authRequired 
 	rg.GET("/GetAll", ctrl.GetAll)
 	rg.POST("/create", authRequired, adminRequired, ctrl.Create)
 	rg.PUT("/:sku/price", authRequired, adminRequired, ctrl.ChangePrice)
+	rg.PUT("/:sku/stock", authRequired, adminRequired, ctrl.UpdateStock)
+	rg.PUT("/:sku", authRequired, adminRequired, ctrl.UpdateDetails)
 }
 
 // GetAll godoc
@@ -54,7 +56,7 @@ func (ctrl *ProductController) Create(c *gin.Context) {
 		return
 	}
 
-	product, err := ctrl.service.CreateProduct(c.Request.Context(), req.SKU, req.Name, req.InStock, req.Price)
+	product, err := ctrl.service.CreateProduct(c.Request.Context(), req.SKU, req.Name, req.Description, req.Category, req.InStock, req.Price)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -84,4 +86,52 @@ func (ctrl *ProductController) ChangePrice(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+// UpdateStock godoc
+// @Summary      Изменить количество на складе (admin)
+// @Tags         products
+// @Security     BearerAuth
+// @Accept       json
+// @Param        sku path string true "Артикул товара"
+// @Param        request body dto.UpdateStockRequest true "Новый остаток"
+// @Success      200 {object} entities.Product
+// @Router       /products/{sku}/stock [put]
+func (ctrl *ProductController) UpdateStock(c *gin.Context) {
+	sku := c.Param("sku")
+	var req dto.UpdateStockRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	product, err := ctrl.service.UpdateStock(c.Request.Context(), sku, req.InStock)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, product)
+}
+
+// UpdateDetails godoc
+// @Summary      Изменить описание и категорию (admin)
+// @Tags         products
+// @Security     BearerAuth
+// @Accept       json
+// @Param        sku path string true "Артикул товара"
+// @Param        request body dto.UpdateProductRequest true "Описание и категория"
+// @Success      200 {object} entities.Product
+// @Router       /products/{sku} [put]
+func (ctrl *ProductController) UpdateDetails(c *gin.Context) {
+	sku := c.Param("sku")
+	var req dto.UpdateProductRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	product, err := ctrl.service.UpdateDetails(c.Request.Context(), sku, req.Description, req.Category)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, product)
 }

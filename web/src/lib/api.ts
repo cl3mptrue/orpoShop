@@ -8,6 +8,8 @@ export type User = {
 export type Product = {
   sku: string;
   name: string;
+  description: string;
+  category: string;
   status: string;
   in_stock: number;
 };
@@ -30,6 +32,7 @@ export type Order = {
   id: number;
   user_email: string;
   promo_code?: string | null;
+  comment?: string;
   status: string;
   created_at: string;
   amount: number;
@@ -133,10 +136,29 @@ export const api = {
 
   products: () => request<Product[]>('/products/GetAll'),
 
-  createProduct: (sku: string, name: string, inStock: number, price: number) =>
+  createProduct: (
+    sku: string,
+    name: string,
+    inStock: number,
+    price: number,
+    description = '',
+    category = '',
+  ) =>
     request<Product>('/products/create', {
       method: 'POST',
-      body: JSON.stringify({ sku, name, in_stock: inStock, price }),
+      body: JSON.stringify({ sku, name, description, category, in_stock: inStock, price }),
+    }),
+
+  updateProduct: (sku: string, description: string, category: string) =>
+    request<Product>(`/products/${encodeURIComponent(sku)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ description, category }),
+    }),
+
+  updateStock: (sku: string, inStock: number) =>
+    request<Product>(`/products/${encodeURIComponent(sku)}/stock`, {
+      method: 'PUT',
+      body: JSON.stringify({ in_stock: inStock }),
     }),
 
   changePrice: (sku: string, price: number) =>
@@ -157,13 +179,15 @@ export const api = {
       body: JSON.stringify({ count, discount, valid_days: validDays }),
     }),
 
-  createOrder: (items: { product_sku: string; quantity: number }[], promoCode?: string) =>
+  createOrder: (items: { product_sku: string; quantity: number }[], promoCode?: string, comment?: string) =>
     request<Order>('/orders', {
       method: 'POST',
-      body: JSON.stringify({ items, promo_code: promoCode || null }),
+      body: JSON.stringify({ items, promo_code: promoCode || null, comment: comment || '' }),
     }),
 
   myOrders: () => request<Order[]>('/orders/my'),
+
+  allOrders: () => request<Order[]>('/orders/all'),
 
   order: (id: number) => request<Order>(`/orders/${id}`),
 

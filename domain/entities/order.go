@@ -15,6 +15,7 @@ type Order struct {
 	UserEmail   string     `gorm:"column:user_email;not null" json:"user_email"`
 	User        User       `gorm:"foreignKey:UserEmail;references:Email" json:"-"`
 	PromoCode   *string    `gorm:"column:promo_code" json:"promo_code,omitempty"`
+	Comment     string     `gorm:"column:comment" json:"comment"`
 	Status      string     `gorm:"column:status;not null;default:new" json:"status"`
 	CreatedAt   time.Time  `gorm:"column:created_at;autoCreateTime" json:"created_at"`
 	Amount      float64    `gorm:"column:amount;not null;default:0" json:"amount"`

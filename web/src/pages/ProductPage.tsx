@@ -186,20 +186,26 @@ export function ProductPage() {
 
           <div className="product__desc">
             <div className="filters__title">Отзывы покупателей</div>
-            <div className="summary__row">
-              <span>Средняя оценка</span>
-              <span className="row" style={{ gap: 8 }}>
-                <Rating value={product.rating} /> {product.rating}.0 из 5
-              </span>
-            </div>
-            <div className="summary__row">
-              <span>Количество отзывов</span>
-              <span>{product.reviews}</span>
-            </div>
-            <div className="summary__row">
-              <span>Доля положительных</span>
-              <span>{Math.min(99, 78 + product.rating * 4)}%</span>
-            </div>
+            {product.reviews > 0 ? (
+              <>
+                <div className="summary__row">
+                  <span>Средняя оценка</span>
+                  <span className="row" style={{ gap: 8 }}>
+                    <Rating value={product.rating} /> {product.rating}.0 из 5
+                  </span>
+                </div>
+                <div className="summary__row">
+                  <span>Количество отзывов</span>
+                  <span>{product.reviews}</span>
+                </div>
+                <div className="summary__row">
+                  <span>Доля положительных</span>
+                  <span>{Math.min(99, 78 + product.rating * 4)}%</span>
+                </div>
+              </>
+            ) : (
+              <p className="muted">Отзывов пока нет. Станьте первым, кто оценит этот товар.</p>
+            )}
           </div>
         </div>
       </div>
