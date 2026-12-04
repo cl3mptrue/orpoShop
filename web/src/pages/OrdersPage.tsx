@@ -118,6 +118,12 @@ export function OrdersPage() {
                   ))}
                 </div>
 
+                {order.comment && (
+                  <div className="order__comment">
+                    <b>Комментарий к заказу:</b> {order.comment}
+                  </div>
+                )}
+
                 <div className="order__foot">
                   <div className="row" style={{ gap: 14 }}>
                     {order.promo_code && <span className="chip">Промокод {order.promo_code}</span>}

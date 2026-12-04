@@ -1,18 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type Order, type Product, type Promo, type User } from '../lib/api';
-import { EXTRA, EXTRA_NAMES, categoryTitle, toCatalogItem } from '../lib/catalog';
+import { CATEGORIES, categoryTitle, toCatalogItem } from '../lib/catalog';
 import { readPrices, rememberPrice, useProducts } from '../lib/products';
 import { useStore } from '../lib/store';
 import { formatDate, formatPrice } from '../lib/format';
 import { StatusBadge } from './OrdersPage';
-import { CheckIcon, PlusIcon, TrashIcon } from '../components/icons';
+import { PlusIcon } from '../components/icons';
 
 const TABS = [
   { id: 'products', title: 'Товары' },
   { id: 'orders', title: 'Заказы' },
   { id: 'promo', title: 'Промокоды' },
-  { id: 'stock', title: 'Ассортимент' },
   { id: 'users', title: 'Пользователи' },
 ] as const;
 
@@ -63,7 +62,6 @@ export function AdminPage() {
           {tab === 'products' && <ProductsTab onToast={toast} />}
           {tab === 'orders' && <OrdersTab onToast={toast} />}
           {tab === 'promo' && <PromoTab onToast={toast} />}
-          {tab === 'stock' && <StockTab onToast={toast} />}
           {tab === 'users' && <UsersTab onToast={toast} />}
         </div>
       </div>
@@ -77,6 +75,8 @@ function ProductsTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => 
   const [name, setName] = useState('');
   const [stock, setStock] = useState('10');
   const [price, setPrice] = useState('');
+  const [description, setDescription] = useState('');
+  const [category, setCategory] = useState(CATEGORIES[0].id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,12 +85,20 @@ function ProductsTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => 
     setBusy(true);
     setError(null);
     try {
-      await api.createProduct(sku.trim(), name.trim(), Number(stock), Number(price));
+      await api.createProduct(
+        sku.trim(),
+        name.trim(),
+        Number(stock),
+        Number(price),
+        description.trim(),
+        category,
+      );
       rememberPrice(sku.trim(), Number(price));
       onToast('Товар создан');
       setSku('');
       setName('');
       setPrice('');
+      setDescription('');
       reload();
     } catch (err) {
       setError((err as Error).message);
@@ -111,6 +119,40 @@ function ProductsTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => 
       await api.changePrice(target, num);
       rememberPrice(target, num);
       onToast(`Цена обновлена: ${formatPrice(num)}`);
+      reload();
+    } catch (err) {
+      onToast((err as Error).message, 'error');
+    }
+  };
+
+  const editDetails = async (p: Product) => {
+    const desc = window.prompt(`Описание для «${p.name}»`, p.description ?? '');
+    if (desc === null) return;
+    const cat = window.prompt(
+      `Категория (${CATEGORIES.map((c) => c.id).join(', ')})`,
+      p.category || CATEGORIES[0].id,
+    );
+    if (cat === null) return;
+    try {
+      await api.updateProduct(p.sku, desc, cat.trim());
+      onToast('Описание и категория обновлены');
+      reload();
+    } catch (err) {
+      onToast((err as Error).message, 'error');
+    }
+  };
+
+  const editStock = async (p: Product) => {
+    const value = window.prompt(`Остаток на складе для «${p.name}»`, String(p.in_stock));
+    if (value === null) return;
+    const num = Number(value);
+    if (!Number.isInteger(num) || num < 0) {
+      onToast('Остаток должен быть целым неотрицательным числом', 'error');
+      return;
+    }
+    try {
+      await api.updateStock(p.sku, num);
+      onToast(`Остаток обновлён: ${num} шт.`);
       reload();
     } catch (err) {
       onToast((err as Error).message, 'error');
@@ -138,6 +180,26 @@ function ProductsTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => 
           <div className="field">
             <label className="field__label">Цена, ₽</label>
             <input type="number" min={1} value={price} onChange={(e) => setPrice(e.target.value)} required />
+          </div>
+          <div className="field">
+            <label className="field__label">Категория</label>
+            <select className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
+              {CATEGORIES.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field" style={{ gridColumn: '1 / -1' }}>
+            <label className="field__label">Описание</label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Состав, действие, объём"
+              style={{ height: 'auto', padding: '10px 14px', resize: 'vertical' }}
+            />
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
             <button className="btn btn--primary btn--sm" disabled={busy}>
@@ -171,9 +233,17 @@ function ProductsTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => 
                   <td>{p.in_stock}</td>
                   <td>{item.price ? formatPrice(item.price) : <span className="muted">—</span>}</td>
                   <td>
-                    <button className="btn btn--ghost btn--sm" onClick={() => changePrice(p.sku)}>
-                      Изменить цену
-                    </button>
+                    <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                      <button className="btn btn--ghost btn--sm" onClick={() => changePrice(p.sku)}>
+                        Цена
+                      </button>
+                      <button className="btn btn--ghost btn--sm" onClick={() => editDetails(p)}>
+                        Описание
+                      </button>
+                      <button className="btn btn--ghost btn--sm" onClick={() => editStock(p)}>
+                        Остаток
+                      </button>
+                    </div>
                   </td>
                 </tr>
               );
@@ -193,7 +263,7 @@ function OrdersTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => vo
 
   useEffect(() => {
     api
-      .myOrders()
+      .allOrders()
       .then((data) => setOrders([...data].sort((a, b) => b.id - a.id)))
       .catch((e: Error) => setError(e.message));
   }, []);
@@ -205,7 +275,8 @@ function OrdersTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => vo
     setError(null);
     try {
       const found = await api.order(id);
-      setOrders((prev) => [found, ...(prev ?? []).filter((o) => o.id !== found.id)]);
+      // Поиск по номеру оставляет в таблице только найденный заказ.
+      setOrders([found]);
       setIdInput('');
     } catch (err) {
       setError((err as Error).message);
@@ -235,6 +306,21 @@ function OrdersTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => vo
           aria-label="Номер заказа"
         />
         <button className="btn btn--ghost btn--sm">Найти заказ</button>
+        {orders && orders.length === 1 && (
+          <button
+            type="button"
+            className="btn btn--muted btn--sm"
+            onClick={() => {
+              setIdInput('');
+              api
+                .allOrders()
+                .then((data) => setOrders([...data].sort((a, b) => b.id - a.id)))
+                .catch((err: Error) => setError(err.message));
+            }}
+          >
+            Показать все
+          </button>
+        )}
       </form>
       {error && <div className="form-error">{error}</div>}
       {orders === null ? (
@@ -250,6 +336,7 @@ function OrdersTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => vo
               <th>Дата</th>
               <th>Позиции</th>
               <th>Сумма</th>
+              <th>Комментарий</th>
               <th>Статус</th>
               <th />
             </tr>
@@ -262,6 +349,7 @@ function OrdersTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => vo
                 <td className="muted">{formatDate(o.created_at)}</td>
                 <td>{(o.items ?? []).reduce((s, i) => s + i.quantity, 0)}</td>
                 <td>{formatPrice(o.amount)}</td>
+                <td className="muted">{o.comment || '—'}</td>
                 <td>
                   <StatusBadge status={o.status} />
                 </td>
@@ -356,73 +444,6 @@ function PromoTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => voi
         )}
       </div>
     </>
-  );
-}
-
-function StockTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => void }) {
-  const { products, reload } = useProducts();
-  const [busy, setBusy] = useState<string | null>(null);
-  const present = new Set(products.map((p) => p.sku));
-  const missing = Object.keys(EXTRA).filter((sku) => !present.has(sku));
-
-  const add = async (sku: string) => {
-    setBusy(sku);
-    try {
-      const meta = EXTRA[sku];
-      const product: Product = await api.createProduct(sku, EXTRA_NAMES[sku], 15, meta.price);
-      rememberPrice(product.sku, meta.price);
-      onToast(`«${product.name}» добавлен в каталог`);
-      reload();
-    } catch (err) {
-      onToast((err as Error).message, 'error');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  return (
-    <div className="panel">
-      <div className="panel__title">Добавить позиции из ассортимента Miroy Shop</div>
-      <p className="muted" style={{ marginBottom: 16 }}>
-        Дополнительные товары создаются через POST /api/products/create с ценой из справочника каталога.
-      </p>
-      {missing.length === 0 ? (
-        <p className="row" style={{ gap: 8 }}>
-          <CheckIcon size={16} /> Весь ассортимент уже в каталоге
-        </p>
-      ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Артикул</th>
-              <th>Название</th>
-              <th>Категория</th>
-              <th>Цена</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {missing.map((sku) => {
-              const meta = EXTRA[sku];
-              return (
-                <tr key={sku}>
-                  <td>{sku}</td>
-                  <td>{EXTRA_NAMES[sku]}</td>
-                  <td className="muted">{categoryTitle(meta.category)}</td>
-                  <td>{formatPrice(meta.price)}</td>
-                  <td>
-                    <button className="btn btn--primary btn--sm" disabled={busy === sku} onClick={() => add(sku)}>
-                      <TrashIcon size={0} />
-                      {busy === sku ? 'Добавляем…' : 'Добавить'}
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      )}
-    </div>
   );
 }
 

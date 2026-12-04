@@ -85,6 +85,7 @@ export function CartPage() {
       const order = await api.createOrder(
         lines.map((l) => ({ product_sku: l.item.sku, quantity: l.quantity })),
         promo?.code,
+        comment.trim() || undefined,
       );
       clearCart();
       toast(`Заказ №${order.id} оформлен`);

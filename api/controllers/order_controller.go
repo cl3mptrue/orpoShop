@@ -24,6 +24,7 @@ func (ctrl *OrderController) RegisterRoutes(rg *gin.RouterGroup, authRequired gi
 	rg.GET("/my", authRequired, ctrl.GetMy)
 	rg.GET("/:id", authRequired, ctrl.GetByID)
 	rg.PUT("/:id/status", authRequired, ctrl.UpdateStatus)
+	rg.GET("/all", authRequired, ctrl.GetAll)
 }
 
 // Create godoc
@@ -50,7 +51,7 @@ func (ctrl *OrderController) Create(c *gin.Context) {
 		items = append(items, services.OrderItemInput{ProductSKU: i.ProductSKU, Quantity: i.Quantity})
 	}
 
-	order, err := ctrl.service.CreateOrder(c.Request.Context(), claims.Email, items, req.PromoCode)
+	order, err := ctrl.service.CreateOrder(c.Request.Context(), claims.Email, items, req.PromoCode, req.Comment)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -133,4 +134,20 @@ func (ctrl *OrderController) UpdateStatus(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, order)
+}
+
+// GetAll godoc
+// @Summary      Все заказы
+// @Tags         orders
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {array} entities.Order
+// @Router       /orders/all [get]
+func (ctrl *OrderController) GetAll(c *gin.Context) {
+	orders, err := ctrl.service.ListAll(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, orders)
 }

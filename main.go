@@ -56,7 +56,7 @@ func main() {
 	userService := services.NewUserService(userRepo)
 	promoService := services.NewPromoCodeService(promoRepo)
 	productService := services.NewProductService(db, productRepo)
-	orderService := services.NewOrderService(orderRepo, productRepo, promoRepo)
+	orderService := services.NewOrderService(db, orderRepo, productRepo, promoRepo)
 
 	jwtService := jwt.NewService(jwtSecret, jwtIssuer)
 
