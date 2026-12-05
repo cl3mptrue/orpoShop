@@ -133,7 +133,10 @@ func (s *OrderService) UpdateStatus(ctx context.Context, id int, status string) 
 	if !allowedStatuses[status] {
 		return nil, errors.New("unknown order status: " + status)
 	}
-	// Статус можно менять из любого состояния, включая done.
+	// Заказ в состоянии done считается завершённым: вернуть его в работу нельзя.
+	if order.Status == entities.OrderStatusDone && status != entities.OrderStatusDone {
+		return nil, errors.New("completed order cannot change status")
+	}
 	order.Status = status
 	if err := s.orderRepo.Update(ctx, order); err != nil {
 		return nil, err

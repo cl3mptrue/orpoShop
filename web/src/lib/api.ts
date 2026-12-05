@@ -12,6 +12,7 @@ export type Product = {
   category: string;
   status: string;
   in_stock: number;
+  created_at: string;
 };
 
 export type Promo = {
@@ -172,6 +173,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ code }),
     }),
+
+  promos: () => request<Promo[]>('/promo/GetAll'),
 
   createPromos: (count: number, discount: number, validDays: number) =>
     request<Promo[]>('/promo/create', {

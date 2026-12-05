@@ -20,6 +20,7 @@ func NewPromoController(service *services.PromoCodeService) *PromoController {
 func (ctrl *PromoController) RegisterRoutes(rg *gin.RouterGroup, authRequired gin.HandlerFunc, adminRequired gin.HandlerFunc) {
 	rg.POST("/create", authRequired, adminRequired, ctrl.Create)
 	rg.POST("/validate", authRequired, ctrl.Validate)
+	rg.GET("/GetAll", authRequired, adminRequired, ctrl.GetAll)
 }
 
 // Create godoc
@@ -69,4 +70,20 @@ func (ctrl *PromoController) Validate(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, promo)
+}
+
+// GetAll godoc
+// @Summary      Список промокодов (admin)
+// @Tags         promo
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {array} entities.PromoCode
+// @Router       /promo/GetAll [get]
+func (ctrl *PromoController) GetAll(c *gin.Context) {
+	promos, err := ctrl.service.List(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, promos)
 }

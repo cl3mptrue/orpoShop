@@ -15,6 +15,7 @@ type UserRepository interface {
 
 type PromoCodeRepository interface {
 	GetByCode(ctx context.Context, code string) (*entities.PromoCode, error)
+	GetAll(ctx context.Context) ([]entities.PromoCode, error)
 	Create(ctx context.Context, promos []entities.PromoCode) error
 }
 

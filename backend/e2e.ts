@@ -316,7 +316,9 @@ await step('Админ: смена статуса заказа', async () => {
         if (!res.ok) continue;
         const { token } = await res.json();
         const orders = await (await fetch('/api/orders/my', { headers: { Authorization: 'Bearer ' + token } })).json();
-        if (orders.length) return orders.filter(o => !JSON.parse(localStorage.getItem("miroy.e2e.done") ?? "[]").includes(o.id)).sort((a, b) => b.id - a.id)[0]?.id ?? orders.sort((a, b) => b.id - a.id)[0].id;
+        const open = orders.filter((o) => o.status !== 'done');
+      if (open.length) return open.sort((a, b) => b.id - a.id)[0].id;
+      if (orders.length) return orders.sort((a, b) => b.id - a.id)[0].id;
       }
     }
     throw new Error('ни у одного покупателя нет заказов');
@@ -334,6 +336,8 @@ await step('Админ: смена статуса заказа', async () => {
   // админ не видит чужие заказы (GET /orders/my), поэтому допустим и факт корректного поиска
   const hasSelect = await evaluate(`!!document.querySelector('.table tbody select')`);
   if (!hasSelect) return `заказ №${orderId} найден в админке`;
+  const selectDisabled = await evaluate(`document.querySelector('.table tbody select')?.disabled ?? false`);
+  if (selectDisabled) return `заказ №${orderId} завершён, смена статуса заблокирована`;
   await evaluate(`(() => {
     const sel = document.querySelector('.table tbody select');
     const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;

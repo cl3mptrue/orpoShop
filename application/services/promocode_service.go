@@ -50,6 +50,11 @@ func (s *PromoCodeService) GeneratePromoCodes(ctx context.Context, count int, di
 	return promos, nil
 }
 
+// List возвращает все промокоды — администратор видит их до истечения срока.
+func (s *PromoCodeService) List(ctx context.Context) ([]entities.PromoCode, error) {
+	return s.promoRepo.GetAll(ctx)
+}
+
 func (s *PromoCodeService) Validate(ctx context.Context, code string) (*entities.PromoCode, error) {
 	promo, err := s.promoRepo.GetByCode(ctx, code)
 	if err != nil {

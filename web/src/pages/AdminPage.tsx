@@ -16,6 +16,12 @@ const TABS = [
 ] as const;
 
 const ORDER_STATUSES = ['new', 'paid', 'done', 'cancelled'];
+const ORDER_STATUS_LABELS: Record<string, string> = {
+  new: 'Новый',
+  paid: 'Оплачен',
+  done: 'Завершён (нельзя изменить)',
+  cancelled: 'Отменён',
+};
 
 export function AdminPage() {
   const { session, toast } = useStore();
@@ -358,11 +364,13 @@ function OrdersTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => vo
                     className="select"
                     style={{ height: 34, fontSize: 13 }}
                     value={o.status}
+                    disabled={o.status === 'done'}
+                    title={o.status === 'done' ? 'Завершённый заказ нельзя изменить' : undefined}
                     onChange={(e) => setStatus(o.id, e.target.value)}
                   >
                     {ORDER_STATUSES.map((s) => (
                       <option key={s} value={s}>
-                        {s}
+                        {ORDER_STATUS_LABELS[s]}
                       </option>
                     ))}
                   </select>
@@ -380,18 +388,31 @@ function PromoTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => voi
   const [count, setCount] = useState('1');
   const [discount, setDiscount] = useState('10');
   const [days, setDays] = useState('30');
-  const [created, setCreated] = useState<Promo[]>([]);
+  const [promos, setPromos] = useState<Promo[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = () =>
+    api
+      .promos()
+      .then(setPromos)
+      .catch((e: Error) => setError(e.message));
+
+  useEffect(() => {
+    load();
+  }, []);
 
   const generate = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       const res = await api.createPromos(Number(count), Number(discount), Number(days));
-      setCreated(res);
       onToast(`Создано промокодов: ${res.length}`);
+      load();
     } catch (err) {
       onToast((err as Error).message, 'error');
     }
   };
+
+  const active = (promos ?? []).filter((p) => new Date(p.valid_to).getTime() > Date.now()).length;
 
   return (
     <>
@@ -417,28 +438,44 @@ function PromoTab({ onToast }: { onToast: (m: string, k?: 'ok' | 'error') => voi
       </div>
 
       <div className="panel">
-        <div className="panel__title">Созданные промокоды</div>
-        {created.length === 0 ? (
-          <p className="muted">Сгенерированные в этой сессии коды появятся здесь</p>
+        <div className="panel__title">
+          Все промокоды{promos ? ` (${promos.length}, активных: ${active})` : ''}
+        </div>
+        {error && <div className="form-error">{error}</div>}
+        {promos === null ? (
+          <div className="skeleton" style={{ minHeight: 120 }} />
+        ) : promos.length === 0 ? (
+          <p className="muted">Промокодов пока нет</p>
         ) : (
           <table className="table">
             <thead>
               <tr>
                 <th>Код</th>
                 <th>Скидка</th>
+                <th>Создан</th>
                 <th>Действует до</th>
+                <th>Состояние</th>
               </tr>
             </thead>
             <tbody>
-              {created.map((p) => (
-                <tr key={p.code}>
-                  <td>
-                    <code>{p.code}</code>
-                  </td>
-                  <td>{p.is_percent ? `${p.discount}%` : formatPrice(p.discount)}</td>
-                  <td className="muted">{formatDate(p.valid_to)}</td>
-                </tr>
-              ))}
+              {promos.map((p) => {
+                const expired = new Date(p.valid_to).getTime() <= Date.now();
+                return (
+                  <tr key={p.code}>
+                    <td>
+                      <code>{p.code}</code>
+                    </td>
+                    <td>{p.is_percent ? `${p.discount}%` : formatPrice(p.discount)}</td>
+                    <td className="muted">{formatDate(p.created_at)}</td>
+                    <td className="muted">{formatDate(p.valid_to)}</td>
+                    <td>
+                      <span className={`status ${expired ? 'status--cancelled' : 'status--paid'}`}>
+                        {expired ? 'Истёк' : 'Действует'}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}

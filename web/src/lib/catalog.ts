@@ -10,6 +10,16 @@ export const CATEGORIES: Category[] = [
   { id: 'home', title: 'Дом и быт' },
 ];
 
+// Товар считается новинкой неделю с даты добавления в каталог.
+export const NEW_PRODUCT_DAYS = 7;
+
+export function isNewProduct(createdAt: string): boolean {
+  if (!createdAt) return false;
+  const created = new Date(createdAt).getTime();
+  if (!Number.isFinite(created) || created <= 0) return false;
+  return Date.now() - created <= NEW_PRODUCT_DAYS * 24 * 60 * 60 * 1000;
+}
+
 export type CatalogMeta = {
   price: number;
   oldPrice?: number;
@@ -230,7 +240,7 @@ export function toCatalogItem(product: Product, prices: Record<string, number>):
     rating: reviews > 0 ? (meta?.rating ?? 5) : 0,
     reviews,
     bullets: meta?.bullets ?? [],
-    badge: meta?.badge,
+    badge: isNewProduct(product.created_at) ? 'Новинка' : meta?.badge,
     tint: PALETTE_OF[product.sku] ?? PALETTE[index],
   };
 }

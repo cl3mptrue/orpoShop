@@ -28,6 +28,12 @@ func (r *PromoCodeRepository) GetByCode(ctx context.Context, code string) (*enti
 	return &promo, nil
 }
 
+func (r *PromoCodeRepository) GetAll(ctx context.Context) ([]entities.PromoCode, error) {
+	var promos []entities.PromoCode
+	err := r.db.WithContext(ctx).Order("created_at desc").Find(&promos).Error
+	return promos, err
+}
+
 func (r *PromoCodeRepository) Create(ctx context.Context, promos []entities.PromoCode) error {
 	return r.db.WithContext(ctx).Create(&promos).Error
 }
