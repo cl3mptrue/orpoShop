@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CATEGORIES, categoryTitle, toCatalogItem } from '../lib/catalog';
+import { CATEGORIES, categoryTitle, isNewProduct, toCatalogItem } from '../lib/catalog';
 import { useProducts } from '../lib/products';
 import { ProductCard } from '../components/ProductCard';
 import { CloseIcon } from '../components/icons';
@@ -50,7 +50,13 @@ export function CatalogPage() {
     return [...list].sort((a, b) => {
       if (sort === 'price-asc') return a.price - b.price;
       if (sort === 'price-desc') return b.price - a.price;
-      if (sort === 'new') return b.sku.localeCompare(a.sku);
+      if (sort === 'new') {
+        // Все товары с меткой «Новинка» идут строго выше остальных.
+        const aNew = isNewProduct(a.created_at) ? 1 : 0;
+        const bNew = isNewProduct(b.created_at) ? 1 : 0;
+        if (aNew !== bNew) return bNew - aNew;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      }
       return b.reviews - a.reviews;
     });
   }, [all, category, q, sort, minPrice, maxPrice]);
